@@ -5,7 +5,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, Count, Detail, DiskShows, Island};
+use smooth_core::config::{Ai, Count, Detail, DiskShows, Edge, Island};
 use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, span, tr, weekday_short};
@@ -290,6 +290,9 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });
             }
+            // Like the arrow of the Windows taskbar: it points to where the icons come out.
+            let arrow = if st.cfg.bar.edge == Edge::Bottom { g::UP } else { g::DOWN };
+            chunk(f, tr("Tray icons"), String::new(), Act::Toggle(What::Quick(Quick::Hidden)), &mut |f| f.icon(arrow, 11.0, c.text));
             let now = format!("{}, {}", if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name }, percent(st.sound.volume));
             chunk(f, tr("Quick settings"), now, Act::Toggle(What::Quick(Quick::Main)), &mut |f| {
                 if !st.in_use.microphone.is_empty() {

@@ -10,6 +10,9 @@ use std::rc::Rc;
 const W: f32 = 384.0;
 const PAD: f32 = 16.0;
 const TRAY_COLS: usize = 8;
+/// Behind the arrow there is nothing but icons, so that panel is narrow.
+const HIDDEN_COLS: usize = 5;
+const HIDDEN_CELL: f32 = 44.0;
 
 fn tray(st: &State) -> Vec<usize> {
     st.tray.iter().enumerate().filter(|(_, i)| i.available()).map(|(i, _)| i).collect()
@@ -52,6 +55,10 @@ fn brightness_never_controls_a_different_screen() {
 
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
     let h = match q {
+        Quick::Hidden => {
+            let rows = tray(st).len().div_ceil(HIDDEN_COLS).max(1) as f32;
+            return (PAD * 2.0 + HIDDEN_COLS as f32 * HIDDEN_CELL, (PAD * 2.0 + rows * HIDDEN_CELL).min(ctx.h - 24.0));
+        }
         Quick::Main => {
             let sliders = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
             let n = tray(st).len().div_ceil(TRAY_COLS) as f32;
@@ -69,6 +76,7 @@ pub fn draw(ui: &mut Ui, q: Quick) {
     let a = ui.p.area().inset(PAD, PAD);
     match q {
         Quick::Main => main(ui, a),
+        Quick::Hidden => hidden(ui, a),
         Quick::Tray => {
             let mut a = a;
             head(ui, &mut a, tr("Show on the bar"), None);
@@ -88,6 +96,18 @@ pub fn draw(ui: &mut Ui, q: Quick) {
             ui.out.body = Some((a, 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + session_height(st)));
         }
         Quick::Power => power(ui, a),
+    }
+}
+
+fn hidden(ui: &mut Ui, mut a: Rect) {
+    let icons = tray(ui.st);
+    if icons.is_empty() {
+        ui.center(tr("No tray icons"), a, 13.0, 400, ui.c.dim);
+    }
+    for row in icons.chunks(HIDDEN_COLS) {
+        for (i, r) in row.iter().zip(a.cut_top(HIDDEN_CELL).columns(HIDDEN_COLS, 0.0)) {
+            tray_icon(ui, *i, r.center(38.0, 38.0));
+        }
     }
 }
 
@@ -476,6 +496,25 @@ fn sessions(ui: &mut Ui, mut a: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_panel_behind_the_arrow_grows_by_rows() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let mut icon = smooth_platform::tray::Icon::default();
+        icon.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
+        let empty = size(&st, ctx, Quick::Hidden);
+        st.tray = vec![icon.clone(); HIDDEN_COLS];
+        assert_eq!(size(&st, ctx, Quick::Hidden), empty);
+        st.tray.push(icon.clone());
+        assert_eq!(size(&st, ctx, Quick::Hidden), (empty.0, empty.1 + HIDDEN_CELL));
+        // One that its program has hidden takes no place.
+        st.tray[0].hidden = true;
+        assert_eq!(size(&st, ctx, Quick::Hidden), empty);
+        st.tray = vec![icon; 500];
+        assert!(size(&st, ctx, Quick::Hidden).1 <= ctx.h);
+    }
 
     #[test]
     fn mixer_keeps_volume_and_tray_in_place() {
