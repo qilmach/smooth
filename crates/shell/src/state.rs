@@ -50,7 +50,10 @@ pub enum What {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quick {
     Main,
+    /// Which icons are on the bar.
     Tray,
+    /// The icons of the notification area alone, behind the arrow.
+    Hidden,
     Wifi,
     Bluetooth,
     Sound,
