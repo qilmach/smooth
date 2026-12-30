@@ -389,6 +389,9 @@ mod tests {
         for i in 1..=30 {
             st.cfg.bar.toggle_tray_hidden(&format!("app:chat:{i}"));
         }
+        assert_eq!(bar::size(&st, &sh, ctx, Island::Tray).0, 0.0);
+        // The arrow next to the network is only there without this one.
+        st.cfg.bar.tray_arrow = false;
         assert_eq!(islands(&st, &sh, &mut ctx, None), original);
     }
 

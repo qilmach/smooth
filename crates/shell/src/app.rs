@@ -2699,7 +2699,7 @@ impl App {
                 return Some(s.island(island).unwrap_or_else(|| s.anchor(&self.st)));
             }
             // Keyboard shortcuts and deeper Quick settings pages use the same button as a click.
-            let target = if matches!(what, What::Quick(_)) { &What::Quick(Quick::Main) } else { &what };
+            let target = if matches!(&what, What::Quick(q) if *q != Quick::Hidden) { &What::Quick(Quick::Main) } else { &what };
             let Some(bar) = s.surface(Slot::Bar(island)).or_else(|| s.surface(Slot::Bar(Island::Pill))) else { return Some(s.anchor(&self.st)) };
             let button = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == target));
             Some(button.map_or(bar.rect, |b| b.r.offset(bar.rect.x, bar.rect.y)))
@@ -2774,7 +2774,7 @@ impl App {
         if self.st.reads.is_none() && matches!(w, What::Clips | What::Shot | What::Home) {
             jobs::reads(&self.link);
         }
-        if matches!(w, What::Quick(Quick::Main | Quick::Tray) | What::Widget(Island::Tray)) {
+        if matches!(w, What::Quick(Quick::Main | Quick::Tray | Quick::Hidden) | What::Widget(Island::Tray)) {
             tray::ask_again();
         }
         match w {
@@ -2974,7 +2974,9 @@ impl App {
     }
     /// Whether this is already open, in any of its variants.
     pub fn is_open(&self, w: &What, monitor: isize) -> bool {
-        self.shown.panel.as_ref().is_some_and(|p| p.monitor == monitor && (p.what == *w || matches!((&p.what, w), (What::Quick(_), What::Quick(_)))))
+        // The arrow has a button of its own, so it is not a page of Quick settings.
+        let same = |a: &Quick, b: &Quick| (*a == Quick::Hidden) == (*b == Quick::Hidden);
+        self.shown.panel.as_ref().is_some_and(|p| p.monitor == monitor && (p.what == *w || matches!((&p.what, w), (What::Quick(a), What::Quick(b)) if same(a, b))))
     }
 
     // Things that happen to the user.
@@ -3137,7 +3139,7 @@ impl App {
     }
     /// Whether the tray icons are shown in a panel, which has the keyboard. On the bar they leave it where it is.
     fn tray_in_panel(&self) -> bool {
-        matches!(self.panel(), Some(What::Quick(Quick::Main) | What::Widget(Island::Tray)))
+        matches!(self.panel(), Some(What::Quick(Quick::Main | Quick::Hidden) | What::Widget(Island::Tray)))
     }
     /// A tray app can only take focus for its menu if the foreground app grants it. Until the menu is gone the bar stays
     /// below it.

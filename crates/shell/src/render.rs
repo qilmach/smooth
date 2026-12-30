@@ -355,7 +355,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.cfg.quick.percent = true;
             What::Quick(Quick::Main)
         }
-        "tray-quick" | "tray-pins" | "tray-bar" | "tray-arrow" => {
+        "tray-quick" | "tray-hidden" | "tray-pins" | "tray-bar" | "tray-arrow" => {
             for (id, label) in [
                 ("Microsoft.Windows.Explorer", "Explorer"),
                 (r"C:\Windows\System32\notepad.exe", "Notepad"),
@@ -390,6 +390,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                     What::Widget(Island::Tray)
                 }
                 "tray-quick" => What::Quick(Quick::Main),
+                "tray-hidden" => What::Quick(Quick::Hidden),
                 _ => What::Quick(Quick::Tray),
             }
         }
