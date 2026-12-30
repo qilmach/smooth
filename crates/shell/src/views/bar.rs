@@ -513,6 +513,16 @@ fn cell(slot: Rect, edge: Edge, long: f32, deep: f32) -> Rect {
     slot.center(w, h)
 }
 
+/// The arrow of the tray icons points to where they open.
+fn way(edge: Edge) -> char {
+    match edge {
+        Edge::Bottom => g::UP,
+        Edge::Top => g::DOWN,
+        Edge::Left => g::RIGHT,
+        Edge::Right => g::LEFT,
+    }
+}
+
 fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
     let ((pins, visible), arrow) = (pinned_tray(st, ctx), st.cfg.bar.tray_arrow);
     let others = !other_tray(st, ctx).is_empty();
@@ -524,14 +534,7 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
     if others {
         f.add(28.0, |ui, r| {
             let q = cell(r, edge, 28.0, 32.0);
-            // To where they open.
-            let way = match edge {
-                Edge::Bottom => g::UP,
-                Edge::Top => g::DOWN,
-                Edge::Left => g::RIGHT,
-                Edge::Right => g::LEFT,
-            };
-            ui.p.icon(way, q, 11.0, ui.c.dim);
+            ui.p.icon(way(edge), q, 11.0, ui.c.dim);
             ui.spot(q, tr("In the background"), 11.0, Act::Toggle(What::Widget(Island::Tray))).alt = Act::Open(What::Quick(Quick::Tray));
         });
     }
@@ -673,6 +676,11 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                         });
                     }
                 });
+            }
+            // Like in the taskbar of Windows. With the arrow that has an island of its own there would be two.
+            if !st.cfg.bar.tray_arrow {
+                let act = Act::Toggle(What::Quick(Quick::Hidden));
+                chunk(f, tr("Tray icons"), String::new(), None, act, &mut |f| f.icon(way(edge(st)), 11.0, c.text));
             }
             let shown = symbols(st);
             if !shown.is_empty() {

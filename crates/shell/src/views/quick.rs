@@ -82,12 +82,24 @@ fn icons_behind_the_arrow_take_no_more_room_than_they_need() {
     assert!((6..25).all(|n| n % across(n) != 1), "none is alone in the last row");
 }
 pub fn tray_size(st: &State, ctx: Ctx) -> (f32, f32) {
-    let n = super::bar::other_tray(st, ctx).len().max(1);
+    block(super::bar::other_tray(st, ctx).len().max(1))
+}
+/// A panel with nothing but `n` icons.
+fn block(n: usize) -> (f32, f32) {
     (across(n) as f32 * 42.0 + 14.0, n.div_ceil(across(n)) as f32 * 42.0 + 14.0)
 }
 pub fn tray_panel(ui: &mut Ui) {
     let icons = super::bar::other_tray(ui.st, ui.ctx);
     let mut a = ui.p.area().inset(7.0, 7.0);
+    tray_rows(ui, &mut a, &icons, across(icons.len()));
+}
+/// Behind the arrow next to the network, which is always there: without any icon it says so.
+fn hidden(ui: &mut Ui) {
+    let icons = ui.st.tray_icons();
+    let mut a = ui.p.area().inset(7.0, 7.0);
+    if icons.is_empty() {
+        return ui.center(tr("No tray icons"), a, 13.0, 400, ui.c.dim);
+    }
     tray_rows(ui, &mut a, &icons, across(icons.len()));
 }
 fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
@@ -229,6 +241,12 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
             let sliders = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
             PAD * 2.0 + tiles_height(tiles(st, true).len(), WIDE) + sliders * 48.0 + small_height(st) + drives_height(st) + foot_height(st)
         }
+        Quick::Hidden => {
+            // Without any there is a line of text, which needs the width of a full row.
+            let n = st.tray_icons().len();
+            let (w, h) = block(if n == 0 { 5 } else { n });
+            return (w, h.min(ctx.h - 24.0));
+        }
         Quick::Wifi | Quick::Bluetooth => 440.0,
         Quick::Vpn => (PAD * 2.0 + 48.0 + (st.net.vpns.len() as f32 * 48.0).max(150.0) + 46.0).min(440.0),
         Quick::Tray => (PAD * 2.0 + 48.0 + every_tray(st).len().max(1) as f32 * 46.0).min(500.0),
@@ -255,6 +273,7 @@ pub fn draw(ui: &mut Ui, q: Quick) {
                 ui.out.body = Some((a, n as f32 * 46.0));
             }
         }
+        Quick::Hidden => hidden(ui),
         Quick::Wifi => wifi(ui, a),
         Quick::Bluetooth => bluetooth(ui, a),
         Quick::Vpn => {
@@ -825,6 +844,8 @@ pub fn body(ui: &mut Ui, q: Quick) {
         }
         Quick::Main if st.mixer => sessions(ui, a),
         Quick::Main => small_tiles(ui, a),
+        // It shows all of them at once.
+        Quick::Hidden => {}
     }
 }
 
@@ -929,6 +950,24 @@ mod tests {
         assert!(device(&st, &phones).is_none() && device(&st, &mouse).is_some());
         st.net.asked = asked(true);
         assert!(matches!(device(&st, &phones), Some(Act::Device(_, true))));
+    }
+    #[test]
+    fn the_panel_behind_the_arrow_grows_with_its_icons() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let mut icon = smooth_platform::tray::Icon::default();
+        icon.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
+        let empty = size(&st, ctx, Quick::Hidden);
+        st.tray = vec![icon.clone(); 5];
+        assert_eq!(size(&st, ctx, Quick::Hidden), empty);
+        st.tray.push(icon.clone());
+        assert!(size(&st, ctx, Quick::Hidden).1 > empty.1);
+        // One that its program has hidden takes no place.
+        st.tray[0].hidden = true;
+        assert_eq!(size(&st, ctx, Quick::Hidden), empty);
+        st.tray = vec![icon; 500];
+        assert!(size(&st, ctx, Quick::Hidden).1 <= ctx.h);
     }
     #[test]
     fn mixer_keeps_volume_and_tray_in_place() {
